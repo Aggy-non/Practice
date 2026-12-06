@@ -25,7 +25,7 @@ public class BoxSpawnAndMove : MonoBehaviour
         PlaceBoxes();
     }
 
-    private void Update()
+    private void FixedUpdate()
     {
         MoveBoxes();
     }
@@ -51,7 +51,7 @@ public class BoxSpawnAndMove : MonoBehaviour
     {
         for (int i = 0; i < BoxPool.Count; i++)
         {
-            Vector3 pos = startPoint.position + transform.forward * i * (boxEdgeLength + gapBetweenBoxes);
+            Vector3 pos = startPoint.position + transform.forward * i * (boxEdgeLength + gapBetweenBoxes);//should be startpoints tranform.forward but this works for now
             BoxPool[i].transform.position = pos;
             BoxPool[i].SetActive(true);
 
@@ -62,6 +62,7 @@ public class BoxSpawnAndMove : MonoBehaviour
     {
         for (int i = 0; i < BoxPool.Count; i++)
         {
+            Rigidbody rb = BoxPool[i].GetComponent<Rigidbody>();
             if (Vector3.Distance(BoxPool[i].transform.position, endPoint.position) <= 0.1)
             {
                 BoxPool[i].SetActive(false);

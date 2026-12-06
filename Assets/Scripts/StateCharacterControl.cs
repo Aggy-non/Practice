@@ -16,7 +16,8 @@ public class StateCharacterControl : MonoBehaviour
     public Rigidbody Rb => rb;
 
     [Header("Ground check settings")]
-    [SerializeField] private LayerMask movementLayer;
+    [SerializeField] private LayerMask groundLayer;
+    [SerializeField] private LayerMask wallLayer;
     private bool isGrounded;
     public bool IsGrounded => isGrounded;
 
@@ -42,12 +43,6 @@ public class StateCharacterControl : MonoBehaviour
 
     [Header("Charge Jump")]
     private StopWatch stopWatch;
-
-    // ---- ADD: DEBUG (delete with the logs) ----
-    private int dbgTicksSinceJump = -1;
-    private Vector3 dbgLaunchPos;
-    private float dbgLaunchTime;
-    // ---- END ADD ----
 
     [Header("Wall Climb")]
     [SerializeField] Transform wallCheckPoint;
@@ -125,24 +120,6 @@ public class StateCharacterControl : MonoBehaviour
         print("current surface" + currentSurface);
     }
 
-    // ---- ADD ----
-    private void LogFlightDebug()
-    {
-        if (dbgTicksSinceJump < 0) return;
-
-        if (dbgTicksSinceJump <= 3)
-        {
-            Debug.Log($"[REAL tick {dbgTicksSinceJump}] vel={rb.linearVelocity} pos={rb.position} grounded={isGrounded}");
-        }
-        dbgTicksSinceJump++;
-
-        if (Time.time - dbgLaunchTime > 0.3f && isGrounded)
-        {
-            Debug.Log($"[REAL landed] pos={rb.position} displacement={rb.position - dbgLaunchPos} flightTime={Time.time - dbgLaunchTime:F2}s");
-            dbgTicksSinceJump = -1;
-        }
-    }
-    // ---- END ADD ----
     private void FixedUpdate()
     {
         //make a seperate class for these gravity and drag
@@ -260,7 +237,7 @@ public class StateCharacterControl : MonoBehaviour
     private void GroundCheck()
     {
         Vector3 origin = transform.TransformPoint(charCollider.center);
-        isGrounded = Physics.SphereCast(origin, CharacterConstants.FeetRadius, Vector3.down, out RaycastHit hitInfo, CharacterConstants.GroundCheckDistance, movementLayer);
+        isGrounded = Physics.SphereCast(origin, CharacterConstants.FeetRadius, Vector3.down, out RaycastHit hitInfo, CharacterConstants.GroundCheckDistance, groundLayer);
     }
 
     //noted under wall check
@@ -277,7 +254,7 @@ public class StateCharacterControl : MonoBehaviour
             shootDir = faceDir;
         }
         Vector3 origin = wallCheckPoint.position;
-        wallDetected = Physics.SphereCast(origin, CharacterConstants.WallCheckRadius, shootDir, out wallHit, CharacterConstants.WallCheckDistance, movementLayer);
+        wallDetected = Physics.SphereCast(origin, CharacterConstants.WallCheckRadius, shootDir, out wallHit, CharacterConstants.WallCheckDistance, wallLayer);
     }
     //noted under normal jump
     private void PerformNormalJump()
@@ -306,7 +283,7 @@ public class StateCharacterControl : MonoBehaviour
         // standing still, or a wall right in front: straight up with a tiny forward bias so the wall check doesn't fire straight up
         // (the || means the SphereCast only runs when you're actually moving)
         if (moveDir.magnitude < 0.1f ||
-            Physics.SphereCast(wallCheckPoint.position, CharacterConstants.WallCheckRadius, faceDir, out _, 0.1f, movementLayer))
+            Physics.SphereCast(wallCheckPoint.position, CharacterConstants.WallCheckRadius, faceDir, out _, 0.1f, groundLayer))
         {
             jumpDirection = Vector3.up + faceDir.normalized * 0.01f;
         }
@@ -346,18 +323,10 @@ public class StateCharacterControl : MonoBehaviour
 
         float force = (chargeJumpPower * CharacterConstants.ChargeMultiplier) + CharacterConstants.NormalJumpForce;
 
-        //// DEBUG
-        //Debug.Log($"[REAL @release] chargePower={chargeJumpPower:F3} force={force:F2} dir={aimCameraPosition.forward}\n" +
-        //          $"  velBeforeJump={rb.linearVelocity} pos={rb.position}");
 
         CharacterJump(force, aimCameraPosition.forward);
         stateMachine.TransitionToState(stateMachine.airState);
-        // removed: CharacterJump(1, Vector3.up);
 
-        // DEBUG
-        dbgTicksSinceJump = 0;
-        dbgLaunchPos = rb.position;
-        dbgLaunchTime = Time.time;
     }
 
     //noted under character jump
@@ -479,7 +448,7 @@ public class StateCharacterControl : MonoBehaviour
     }
 
     //noted under detach from wall
-    private void DetachFromWall()
+    public void DetachFromWall()
     {
         //faceDir = wallHit.normal;
         stateMachine.TransitionToState(stateMachine.airState);
